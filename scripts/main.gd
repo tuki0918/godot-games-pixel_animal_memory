@@ -34,12 +34,16 @@ var difficulty_buttons: Array[Button] = []
 var restart_button: Button
 var mismatch_timer: Timer
 var icon_sheet: Texture2D
+var recording_demo := false
 
 
 func _ready() -> void:
+	recording_demo = OS.get_cmdline_user_args().has("--recording-demo")
 	icon_sheet = load("res://assets/animal_icons.png")
 	_setup_ui()
 	_start_game(current_difficulty)
+	if recording_demo:
+		call_deferred("_run_recording_demo")
 
 
 func _process(delta: float) -> void:
@@ -279,6 +283,33 @@ func _finish_game() -> void:
 	else:
 		status_label.text = "クリア! %s" % _format_time(elapsed_time)
 	_update_labels()
+	if recording_demo:
+		get_tree().create_timer(1.0).timeout.connect(func() -> void: get_tree().quit())
+
+
+func _run_recording_demo() -> void:
+	await get_tree().create_timer(0.7).timeout
+	_start_game("初心者")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.5).timeout
+
+	for pair_id in range(int(DIFFICULTIES[current_difficulty]["pairs"])):
+		var pair_indexes := _find_pair_indexes(pair_id)
+		if pair_indexes.size() != 2:
+			return
+		_on_card_pressed(pair_indexes[0])
+		await get_tree().create_timer(0.35).timeout
+		_on_card_pressed(pair_indexes[1])
+		await get_tree().create_timer(0.55).timeout
+
+
+func _find_pair_indexes(pair_id: int) -> Array[int]:
+	var indexes: Array[int] = []
+	for index in range(cards.size()):
+		if int(cards[index]["id"]) == pair_id:
+			indexes.append(index)
+	return indexes
 
 
 func _render_card(index: int) -> void:
